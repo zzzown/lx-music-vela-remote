@@ -1,4 +1,4 @@
-# 洛雪控播 · xiaom11NFC
+# 洛雪控播 · lx-music-vela-remote
 
 一套面向 **小米手环 11 NFC** 与 **Android 手机端洛雪音乐（魔改版）** 的跨端音乐遥控与增强项目。通过同包名、同证书签名（`cn.toside.music.mobile.band`），基于 Xiaomi Vela Interconnect / Wearable `MessageApi` 建立低开销双向通道，实现在手环上直接浏览歌单、切换播放队列与实时控播；同时对手机端进行了 Material 3 视觉与本地音乐导入能力增强。
 
@@ -29,7 +29,7 @@
 ## 目录结构
 
 ```text
-xiaom11NFC/
+lx-music-vela-remote/
 ├── band-app/          # 小米手环 11 NFC Vela 快应用（洛雪控播）
 ├── lx-music-mobile/   # 魔改版洛雪音乐 Android 端（React Native）
 ├── protocol/          # 手环 ↔ 手机 Interconnect v1 协议规范与测试
