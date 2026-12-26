@@ -1,0 +1,15 @@
+<script>
+import { createBridge } from './common/bridge'
+
+const bridge = createBridge()
+
+export default {
+  bridge: bridge,
+  onCreate() {
+    bridge.init()
+  },
+  onDestroy() {
+    bridge.stopProgressTicker()
+  },
+}
+</script>

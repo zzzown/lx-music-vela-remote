@@ -1,0 +1,451 @@
+<template>
+  <div class="page">
+    <div class="topbar" onclick="openStatus">
+      <text class="clock">{{ clock }}</text>
+      <div class="dot {{ connected ? 'dot-on' : 'dot-off' }}"></div>
+      <text class="conn-label">{{ connected ? '已连' : '断开' }}</text>
+    </div>
+
+    <div class="meta">
+      <text class="title">{{ title }}</text>
+      <text class="singer">{{ singer }}</text>
+      <text class="list-tag">{{ listTag }}</text>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="bar-bg">
+        <div class="bar-fill" style="width: {{ progressPx }}px;"></div>
+      </div>
+      <div class="seek-row">
+        <div class="seek-btn" onclick="onSeekBack">
+          <text class="seek-txt">-5s</text>
+        </div>
+        <text class="time-txt">{{ curStr }}/{{ durStr }}</text>
+        <div class="seek-btn" onclick="onSeekForward">
+          <text class="seek-txt">+5s</text>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl-btn" onclick="onPrev">
+        <image class="ctrl-img" src="/common/icons/ic_prev.png"></image>
+      </div>
+      <div class="play-btn" onclick="onToggle">
+        <image class="play-img" src="{{ playing ? '/common/icons/ic_pause.png' : '/common/icons/ic_play.png' }}"></image>
+      </div>
+      <div class="ctrl-btn" onclick="onNext">
+        <image class="ctrl-img" src="/common/icons/ic_next.png"></image>
+      </div>
+    </div>
+
+    <div class="aux-row">
+      <div class="pill-btn" onclick="onCycleMode">
+        <text class="pill-txt">{{ modeLabel }}</text>
+      </div>
+      <div class="vol-box">
+        <div class="vol-btn" onclick="onVolDown">
+          <text class="vol-sign">-</text>
+        </div>
+        <text class="vol-val">{{ vol }}%</text>
+        <div class="vol-btn" onclick="onVolUp">
+          <text class="vol-sign">+</text>
+        </div>
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <div class="nav-btn" onclick="openQueue">
+        <text class="nav-txt">队列</text>
+      </div>
+      <div class="nav-btn" onclick="openLists">
+        <text class="nav-txt">歌单</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import { formatTime, formatModeLabel, QUEUE_LIST_ID } from '../../common/protocol'
+
+export default {
+  private: {
+    clock: '00:00',
+    connected: false,
+    playing: false,
+    title: '未连接',
+    singer: '打开手机 LX Band',
+    listTag: '未同步',
+    curStr: '00:00',
+    durStr: '00:00',
+    progressPx: 0,
+    modeLabel: '循环',
+    vol: 50,
+  },
+  onInit() {
+    this._bridge = this.$app.$def.bridge
+    this._unsub = null
+    this._clockTimer = 0
+  },
+  onShow() {
+    this.updateClock()
+    if (!this._clockTimer) {
+      this._clockTimer = setInterval(() => {
+        this.updateClock()
+      }, 15000)
+    }
+    this._bridge.init()
+    this.syncFromStore(this._bridge.state)
+    this._unsub = this._bridge.subscribe((s) => {
+      this.syncFromStore(s)
+    })
+    this._bridge.startProgressTicker()
+  },
+  onHide() {
+    if (this._unsub) {
+      this._unsub()
+      this._unsub = null
+    }
+    if (this._clockTimer) {
+      clearInterval(this._clockTimer)
+      this._clockTimer = 0
+    }
+    // Only stop local interpolation timer; keep interconnect alive!
+    this._bridge.stopProgressTicker()
+  },
+  onDestroy() {
+    if (this._unsub) {
+      this._unsub()
+      this._unsub = null
+    }
+    if (this._clockTimer) {
+      clearInterval(this._clockTimer)
+      this._clockTimer = 0
+    }
+  },
+  updateClock() {
+    const d = new Date()
+    const h = d.getHours()
+    const m = d.getMinutes()
+    this.clock = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m
+  },
+  syncFromStore(s) {
+    this.connected = Boolean(s.connected)
+    this.playing = Boolean(s.playing)
+    this.title = s.title || '未播放'
+    this.singer = s.singer || ''
+    this.listTag = s.total > 0 && s.idx >= 0
+      ? (s.listName || '队列') + ' ' + (s.idx + 1) + '/' + s.total
+      : (s.listName || '未同步')
+    this.curStr = formatTime(s.cur)
+    this.durStr = formatTime(s.dur)
+    const ratio = s.dur > 0 ? Math.max(0, Math.min(1, s.cur / s.dur)) : 0
+    this.progressPx = Math.round(ratio * 196)
+    this.modeLabel = formatModeLabel(s.mode)
+    this.vol = s.vol
+  },
+  onSeekBack() {
+    this._bridge.sendCommand('seek_delta', -5)
+  },
+  onSeekForward() {
+    this._bridge.sendCommand('seek_delta', 5)
+  },
+  onPrev() {
+    this._bridge.sendCommand('prev')
+  },
+  onToggle() {
+    this._bridge.sendCommand('toggle')
+  },
+  onNext() {
+    this._bridge.sendCommand('next')
+  },
+  onCycleMode() {
+    this._bridge.sendCommand('cycle_mode')
+  },
+  onVolDown() {
+    this._bridge.sendCommand('vol_down')
+  },
+  onVolUp() {
+    this._bridge.sendCommand('vol_up')
+  },
+  openQueue() {
+    router.push({
+      uri: 'pages/tracks',
+      params: {
+        listId: QUEUE_LIST_ID,
+        listName: '播放队列',
+        autoCenter: '1',
+      },
+    })
+  },
+  openLists() {
+    router.push({
+      uri: 'pages/lists',
+    })
+  },
+  openStatus() {
+    router.push({
+      uri: 'pages/status',
+    })
+  },
+}
+</script>
+
+<style>
+.page {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  background-color: #000000;
+  padding-top: 34px;
+  padding-bottom: 36px;
+}
+
+.topbar {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding-left: 14px;
+  padding-right: 14px;
+  border-radius: 15px;
+  background-color: #1a1a1a;
+}
+
+.clock {
+  color: #e0e0e0;
+  font-size: 18px;
+  margin-right: 10px;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  margin-right: 6px;
+}
+
+.dot-on {
+  background-color: #07c556;
+}
+
+.dot-off {
+  background-color: #e67e22;
+}
+
+.conn-label {
+  color: #bdbdbd;
+  font-size: 17px;
+}
+
+.meta {
+  width: 196px;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.title {
+  width: 196px;
+  text-align: center;
+  color: #ffffff;
+  font-size: 25px;
+  font-weight: bold;
+  lines: 2;
+  text-overflow: ellipsis;
+}
+
+.singer {
+  width: 192px;
+  text-align: center;
+  color: #b8b8b8;
+  font-size: 19px;
+  margin-top: 3px;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.list-tag {
+  width: 192px;
+  text-align: center;
+  color: #07c556;
+  font-size: 16px;
+  margin-top: 2px;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.progress-wrap {
+  width: 202px;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.bar-bg {
+  width: 196px;
+  height: 6px;
+  border-radius: 3px;
+  background-color: #2c2c2c;
+}
+
+.bar-fill {
+  height: 6px;
+  border-radius: 3px;
+  background-color: #07c556;
+}
+
+.seek-row {
+  width: 202px;
+  height: 40px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.seek-btn {
+  width: 56px;
+  height: 38px;
+  border-radius: 19px;
+  background-color: #262626;
+  justify-content: center;
+  align-items: center;
+}
+
+.seek-txt {
+  color: #f0f0f0;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.time-txt {
+  color: #b0b0b0;
+  font-size: 15px;
+  text-align: center;
+}
+
+.controls {
+  width: 204px;
+  height: 78px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.ctrl-btn {
+  width: 60px;
+  height: 60px;
+  border-radius: 30px;
+  background-color: #282828;
+  justify-content: center;
+  align-items: center;
+}
+
+.ctrl-img {
+  width: 30px;
+  height: 30px;
+}
+
+.play-btn {
+  width: 78px;
+  height: 78px;
+  border-radius: 39px;
+  background-color: #07c556;
+  justify-content: center;
+  align-items: center;
+}
+
+.play-img {
+  width: 38px;
+  height: 38px;
+}
+
+.aux-row {
+  width: 202px;
+  height: 50px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.pill-btn {
+  width: 64px;
+  height: 48px;
+  border-radius: 24px;
+  background-color: #262626;
+  justify-content: center;
+  align-items: center;
+}
+
+.pill-txt {
+  color: #f0f0f0;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.vol-box {
+  width: 132px;
+  height: 48px;
+  border-radius: 24px;
+  background-color: #262626;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.vol-btn {
+  width: 42px;
+  height: 40px;
+  border-radius: 20px;
+  background-color: #3a3a3a;
+  justify-content: center;
+  align-items: center;
+}
+
+.vol-sign {
+  color: #ffffff;
+  font-size: 26px;
+  font-weight: bold;
+}
+
+.vol-val {
+  color: #f0f0f0;
+  font-size: 19px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.nav-row {
+  width: 200px;
+  height: 52px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.nav-btn {
+  width: 96px;
+  height: 50px;
+  border-radius: 25px;
+  background-color: #162b1f;
+  border-width: 1px;
+  border-color: #07c556;
+  justify-content: center;
+  align-items: center;
+}
+
+.nav-txt {
+  color: #07c556;
+  font-size: 22px;
+  font-weight: bold;
+}
+</style>

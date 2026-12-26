@@ -1,0 +1,13 @@
+{
+  "name": "lx-music-band11",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Xiaomi Smart Band 11 NFC remote controller for LX Music Mobile",
+  "scripts": {
+    "build": "aiot build",
+    "release": "aiot release"
+  },
+  "devDependencies": {
+    "aiot-toolkit": "2.0.5"
+  }
+}

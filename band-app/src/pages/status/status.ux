@@ -1,0 +1,193 @@
+<template>
+  <div class="page">
+    <div class="header">
+      <div class="h-btn" onclick="goBack">
+        <text class="h-btn-txt">‹ 返回</text>
+      </div>
+    </div>
+
+    <text class="page-title">连接诊断</text>
+
+    <div class="card">
+      <text class="kv">通道: {{ apkStatus }}</text>
+      <text class="kv">就绪码: {{ readyState }}</text>
+      <text class="kv">同步: {{ lastSync }}</text>
+      <text class="kv">协议: v1</text>
+      <text class="kv-err" if="{{ lastErr }}">{{ lastErr }}</text>
+    </div>
+
+    <div class="btn-primary" onclick="onHandshake">
+      <text class="btn-primary-txt">重新握手同步</text>
+    </div>
+
+    <div class="btn-sec" onclick="onToggleVib">
+      <text class="btn-sec-txt">震动反馈: {{ vibOn ? '开' : '关' }}</text>
+    </div>
+
+    <text class="pkg">cn.toside.music.mobile.band</text>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+
+function fmtClock(ts) {
+  if (!ts) return '尚未同步'
+  const d = new Date(ts)
+  const p = (n) => (n < 10 ? '0' + n : '' + n)
+  return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds())
+}
+
+export default {
+  private: {
+    apkStatus: 'UNKNOWN',
+    readyState: -1,
+    lastSync: '尚未同步',
+    lastErr: '',
+    vibOn: true,
+  },
+  onInit() {
+    this._bridge = this.$app.$def.bridge
+    this._unsub = null
+  },
+  onShow() {
+    this._bridge.refreshConnMeta()
+    this.syncFromStore(this._bridge.state)
+    this._unsub = this._bridge.subscribe((s) => {
+      this.syncFromStore(s)
+    })
+  },
+  onHide() {
+    if (this._unsub) {
+      this._unsub()
+      this._unsub = null
+    }
+  },
+  onDestroy() {
+    if (this._unsub) {
+      this._unsub()
+      this._unsub = null
+    }
+  },
+  syncFromStore(s) {
+    this.apkStatus = s.apkStatus || 'UNKNOWN'
+    this.readyState = typeof s.readyState === 'number' ? s.readyState : -1
+    this.lastSync = fmtClock(s.lastSyncAt)
+    this.lastErr = s.lastErr || ''
+    this.vibOn = Boolean(s.vibOn)
+  },
+  goBack() {
+    router.back()
+  },
+  onHandshake() {
+    this._bridge.hello()
+    this._bridge.showTip('已发送握手请求')
+  },
+  onToggleVib() {
+    this._bridge.setVibOn(!this.vibOn)
+  },
+}
+</script>
+
+<style>
+.page {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  background-color: #000000;
+  padding-top: 48px;
+  padding-bottom: 48px;
+}
+
+.header {
+  width: 194px;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.h-btn {
+  padding-left: 14px;
+  padding-right: 14px;
+  height: 38px;
+  border-radius: 19px;
+  background-color: #222222;
+  justify-content: center;
+  align-items: center;
+}
+
+.h-btn-txt {
+  color: #f0f0f0;
+  font-size: 19px;
+}
+
+.page-title {
+  width: 196px;
+  text-align: center;
+  color: #ffffff;
+  font-size: 24px;
+  font-weight: bold;
+  margin-top: 12px;
+  margin-bottom: 10px;
+}
+
+.card {
+  width: 196px;
+  padding: 14px;
+  border-radius: 16px;
+  background-color: #181818;
+  flex-direction: column;
+}
+
+.kv {
+  color: #eaeaea;
+  font-size: 19px;
+  margin-bottom: 6px;
+}
+
+.kv-err {
+  color: #e67e22;
+  font-size: 17px;
+  margin-top: 4px;
+}
+
+.btn-primary {
+  width: 190px;
+  height: 48px;
+  border-radius: 24px;
+  background-color: #07c556;
+  justify-content: center;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.btn-primary-txt {
+  color: #000000;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.btn-sec {
+  width: 190px;
+  height: 48px;
+  border-radius: 24px;
+  background-color: #222222;
+  justify-content: center;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.btn-sec-txt {
+  color: #f5f5f5;
+  font-size: 19px;
+}
+
+.pkg {
+  width: 196px;
+  text-align: center;
+  color: #777777;
+  font-size: 14px;
+  margin-top: 14px;
+}
+</style>

@@ -1,0 +1,14 @@
+certs/
+downloads/
+*.jks
+*.keystore
+*.pem
+keystore.properties
+dist/
+_tmp_*
+band-app/build/
+band-app/dist/
+band-app/node_modules/
+band-app/sign/
+lx-music-mobile/android/app/lxband.jks
+lx-music-mobile/android/keystore.properties

@@ -1,0 +1,56 @@
+{
+  "package": "cn.toside.music.mobile.band",
+  "name": "洛雪控播",
+  "icon": "/common/logo.png",
+  "versionName": "1.0.3",
+  "versionCode": 4,
+  "minPlatformVersion": 1000,
+  "features": [
+    {
+      "name": "system.router"
+    },
+    {
+      "name": "system.interconnect"
+    },
+    {
+      "name": "system.vibrator"
+    },
+    {
+      "name": "system.storage"
+    },
+    {
+      "name": "system.prompt"
+    },
+    {
+      "name": "system.device"
+    }
+  ],
+  "config": {
+    "logLevel": "log",
+    "designWidth": "device-width"
+  },
+  "deviceTypeList": [
+    "watch",
+    "band"
+  ],
+  "router": {
+    "entry": "pages/player",
+    "pages": {
+      "pages/player": {
+        "component": "player"
+      },
+      "pages/lists": {
+        "component": "lists"
+      },
+      "pages/tracks": {
+        "component": "tracks"
+      },
+      "pages/status": {
+        "component": "status"
+      }
+    }
+  },
+  "display": {
+    "backgroundColor": "#000000"
+  }
+}

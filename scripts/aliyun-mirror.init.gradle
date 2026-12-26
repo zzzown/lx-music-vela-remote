@@ -1,0 +1,18 @@
+allprojects {
+    buildscript {
+        repositories {
+            def aliGoogle = maven { url 'https://maven.aliyun.com/repository/google' }
+            def aliPublic = maven { url 'https://maven.aliyun.com/repository/public' }
+            def aliPlugin = maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+            remove(aliGoogle); add(0, aliGoogle)
+            remove(aliPublic); add(1, aliPublic)
+            remove(aliPlugin); add(2, aliPlugin)
+        }
+    }
+    repositories {
+        def aliGoogle = maven { url 'https://maven.aliyun.com/repository/google' }
+        def aliPublic = maven { url 'https://maven.aliyun.com/repository/public' }
+        remove(aliGoogle); add(0, aliGoogle)
+        remove(aliPublic); add(1, aliPublic)
+    }
+}

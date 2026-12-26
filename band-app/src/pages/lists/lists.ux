@@ -1,0 +1,187 @@
+<template>
+  <div class="page">
+    <div class="header">
+      <div class="h-btn" onclick="goBack">
+        <text class="h-btn-txt">‹ 返回</text>
+      </div>
+      <div class="h-btn" onclick="refreshLists">
+        <text class="h-btn-txt">刷新</text>
+      </div>
+    </div>
+
+    <text class="page-title">我的歌单</text>
+
+    <div class="body">
+      <div class="tip-wrap" if="{{ loading || lists.length === 0 }}">
+        <text class="tip-txt">{{ loading ? '同步中…' : '暂无歌单，请确认手机已连接' }}</text>
+      </div>
+      <list class="list-area" else>
+        <list-item type="row" class="row-item" for="{{ lists }}" tid="id" onclick="openList($item)">
+          <div class="row-card">
+            <text class="row-name">{{ $item.name }}</text>
+            <text class="row-count">{{ $item.n }} 首</text>
+          </div>
+        </list-item>
+      </list>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+
+export default {
+  private: {
+    loading: true,
+    lists: [],
+  },
+  onInit() {
+    this._bridge = this.$app.$def.bridge
+    this._unsub = null
+  },
+  onShow() {
+    this._unsub = this._bridge.subscribe((s) => {
+      this.syncFromStore(s)
+    })
+    this._bridge.requestLists()
+  },
+  onHide() {
+    if (this._unsub) {
+      this._unsub()
+      this._unsub = null
+    }
+  },
+  onDestroy() {
+    if (this._unsub) {
+      this._unsub()
+      this._unsub = null
+    }
+  },
+  syncFromStore(s) {
+    this.loading = Boolean(s.listsLoading)
+    this.lists = Array.isArray(s.lists) ? s.lists.slice() : []
+  },
+  goBack() {
+    router.back()
+  },
+  refreshLists() {
+    this._bridge.requestLists()
+  },
+  openList(item) {
+    if (!item || !item.id) return
+    router.push({
+      uri: 'pages/tracks',
+      params: {
+        listId: item.id,
+        listName: item.name,
+        autoCenter: '0',
+      },
+    })
+  },
+}
+</script>
+
+<style>
+.page {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  background-color: #000000;
+  padding-top: 48px;
+  padding-bottom: 48px;
+}
+
+.header {
+  width: 194px;
+  height: 38px;
+  flex-shrink: 0;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.h-btn {
+  padding-left: 14px;
+  padding-right: 14px;
+  height: 38px;
+  border-radius: 19px;
+  background-color: #222222;
+  justify-content: center;
+  align-items: center;
+}
+
+.h-btn-txt {
+  color: #f0f0f0;
+  font-size: 19px;
+}
+
+.page-title {
+  width: 196px;
+  height: 34px;
+  flex-shrink: 0;
+  text-align: center;
+  color: #ffffff;
+  font-size: 24px;
+  font-weight: bold;
+  margin-top: 10px;
+  margin-bottom: 8px;
+}
+
+.body {
+  width: 196px;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+}
+
+.tip-wrap {
+  width: 196px;
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+}
+
+.tip-txt {
+  color: #b0b0b0;
+  font-size: 19px;
+  text-align: center;
+}
+
+.list-area {
+  width: 196px;
+  flex: 1;
+}
+
+.row-item {
+  width: 196px;
+  margin-bottom: 10px;
+}
+
+.row-card {
+  width: 196px;
+  min-height: 70px;
+  padding-left: 14px;
+  padding-right: 14px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  border-radius: 16px;
+  background-color: #181818;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.row-name {
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: bold;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.row-count {
+  color: #07c556;
+  font-size: 18px;
+  margin-top: 4px;
+}
+</style>

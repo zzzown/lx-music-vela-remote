@@ -1,0 +1,260 @@
+<template>
+  <div class="page">
+    <div class="header">
+      <div class="h-btn" onclick="goBack">
+        <text class="h-btn-txt">‹ 返回</text>
+      </div>
+      <div class="h-btn" onclick="refreshPage">
+        <text class="h-btn-txt">刷新</text>
+      </div>
+    </div>
+
+    <text class="page-title">{{ listName }}</text>
+
+    <div class="body">
+      <div class="tip-wrap" if="{{ loading || tracks.length === 0 }}">
+        <text class="tip-txt">{{ loading ? '加载曲目…' : '列表为空或未连接' }}</text>
+      </div>
+      <list class="list-area" else>
+        <list-item type="track" class="track-item" for="{{ tracks }}" tid="i" onclick="onPlay($item)">
+          <div class="track-card {{ $item.i === curIdx ? 'track-active' : '' }}">
+            <text class="track-name {{ $item.i === curIdx ? 'txt-active' : '' }}">{{ $item.i + 1 }}. {{ $item.n }}</text>
+            <text class="track-singer">{{ $item.s }}</text>
+          </div>
+        </list-item>
+      </list>
+    </div>
+
+    <div class="pager">
+      <div class="pg-btn" onclick="prevPage">
+        <text class="pg-txt">上页</text>
+      </div>
+      <text class="pg-info">{{ page + 1 }}/{{ totalPages }}</text>
+      <div class="pg-btn" onclick="nextPage">
+        <text class="pg-txt">下页</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import { DEFAULT_PAGE_SIZE, QUEUE_LIST_ID } from '../../common/protocol'
+
+export default {
+  protected: {
+    listId: QUEUE_LIST_ID,
+    listName: '播放队列',
+    autoCenter: '1',
+  },
+  private: {
+    loading: true,
+    tracks: [],
+    page: 0,
+    size: DEFAULT_PAGE_SIZE,
+    total: 0,
+    totalPages: 1,
+    curIdx: -1,
+  },
+  onInit() {
+    this._bridge = this.$app.$def.bridge
+    this._unsub = null
+  },
+  onShow() {
+    this._unsub = this._bridge.subscribe((s) => {
+      this.syncFromStore(s)
+    })
+    const initialPage = this.autoCenter === '1' ? -1 : 0
+    this._bridge.requestTracks(this.listId || QUEUE_LIST_ID, this.listName || '播放队列', initialPage)
+  },
+  onHide() {
+    if (this._unsub) {
+      this._unsub()
+      this._unsub = null
+    }
+  },
+  onDestroy() {
+    if (this._unsub) {
+      this._unsub()
+      this._unsub = null
+    }
+  },
+  syncFromStore(s) {
+    this.loading = Boolean(s.tracksLoading)
+    if (s.tracksListName) this.listName = s.tracksListName
+    this.page = typeof s.tracksPage === 'number' ? s.tracksPage : 0
+    this.size = s.tracksSize || DEFAULT_PAGE_SIZE
+    this.total = s.tracksTotal || 0
+    this.totalPages = Math.max(1, Math.ceil(this.total / this.size))
+    this.curIdx = typeof s.tracksCurIdx === 'number' ? s.tracksCurIdx : -1
+    this.tracks = Array.isArray(s.tracks) ? s.tracks.slice() : []
+  },
+  goBack() {
+    router.back()
+  },
+  refreshPage() {
+    this._bridge.requestTracks(this.listId || QUEUE_LIST_ID, this.listName, this.page)
+  },
+  prevPage() {
+    if (this.page <= 0) return
+    this._bridge.requestTracks(this.listId || QUEUE_LIST_ID, this.listName, this.page - 1)
+  },
+  nextPage() {
+    if (this.page + 1 >= this.totalPages) return
+    this._bridge.requestTracks(this.listId || QUEUE_LIST_ID, this.listName, this.page + 1)
+  },
+  onPlay(item) {
+    if (!item || typeof item.i !== 'number') return
+    this._bridge.playTrack(this.listId || QUEUE_LIST_ID, item.i)
+    router.back()
+  },
+}
+</script>
+
+<style>
+.page {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  background-color: #000000;
+  padding-top: 48px;
+  padding-bottom: 48px;
+}
+
+.header {
+  width: 194px;
+  height: 38px;
+  flex-shrink: 0;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.h-btn {
+  padding-left: 14px;
+  padding-right: 14px;
+  height: 38px;
+  border-radius: 19px;
+  background-color: #222222;
+  justify-content: center;
+  align-items: center;
+}
+
+.h-btn-txt {
+  color: #f0f0f0;
+  font-size: 19px;
+}
+
+.page-title {
+  width: 196px;
+  height: 30px;
+  flex-shrink: 0;
+  text-align: center;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: bold;
+  margin-top: 8px;
+  margin-bottom: 6px;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.body {
+  width: 196px;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+}
+
+.tip-wrap {
+  width: 196px;
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+}
+
+.tip-txt {
+  color: #b0b0b0;
+  font-size: 19px;
+  text-align: center;
+}
+
+.list-area {
+  width: 196px;
+  flex: 1;
+}
+
+.track-item {
+  width: 196px;
+  margin-bottom: 8px;
+}
+
+.track-card {
+  width: 196px;
+  min-height: 66px;
+  padding-left: 12px;
+  padding-right: 12px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  border-radius: 14px;
+  background-color: #181818;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.track-active {
+  background-color: #123320;
+  border-width: 1px;
+  border-color: #07c556;
+}
+
+.track-name {
+  color: #ffffff;
+  font-size: 21px;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.txt-active {
+  color: #07c556;
+  font-weight: bold;
+}
+
+.track-singer {
+  color: #b0b0b0;
+  font-size: 17px;
+  margin-top: 3px;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.pager {
+  width: 194px;
+  height: 44px;
+  flex-shrink: 0;
+  margin-top: 8px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pg-btn {
+  width: 64px;
+  height: 40px;
+  border-radius: 20px;
+  background-color: #222222;
+  justify-content: center;
+  align-items: center;
+}
+
+.pg-txt {
+  color: #f0f0f0;
+  font-size: 19px;
+}
+
+.pg-info {
+  color: #d0d0d0;
+  font-size: 19px;
+}
+</style>
