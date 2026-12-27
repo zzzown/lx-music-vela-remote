@@ -5,7 +5,7 @@
 ## 核心组成
 
 - **手环端快应用（`band-app/`）**
-  - 应用名「洛雪控播」（`lx-music-band11`，当前 `v1.0.4` / `versionCode: 5`），基于 Xiaomi Vela 与 `aiot-toolkit` 构建，包含 4 个页面：
+  - 应用名「洛雪控播」（`lx-music-band11`，当前 `v1.0.5` / `versionCode: 6`），基于 Xiaomi Vela 与 `aiot-toolkit` 构建，包含 4 个页面：
     - [player.ux](band-app/src/pages/player/player.ux)：播放/暂停、上下曲、±5s 进度微调、播放模式切换、音量调节、实时进度条与连接状态指示。
     - [lists.ux](band-app/src/pages/lists/lists.ux)：同步手机端歌单摘要（默认试听、我的收藏、自建歌单）并进入曲目列表。
     - [tracks.ux](band-app/src/pages/tracks/tracks.ux)：分页浏览歌单或当前播放队列（支持高亮当前曲目与点选切歌）。

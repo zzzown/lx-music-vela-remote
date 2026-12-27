@@ -128,6 +128,40 @@ export function clampInt(val: unknown, min: number, max: number, fallback: numbe
   return Math.max(min, Math.min(max, Math.round(num)))
 }
 
+export function resolveBandProgress(input: {
+  livePos?: number | null
+  liveDur?: number | null
+  cachedCur?: number | null
+  cachedDur?: number | null
+}): { cur: number, dur: number } {
+  const cachedCur = typeof input.cachedCur === 'number' && Number.isFinite(input.cachedCur) && input.cachedCur >= 0
+    ? input.cachedCur
+    : 0
+  const cachedDur = typeof input.cachedDur === 'number' && Number.isFinite(input.cachedDur) && input.cachedDur >= 0
+    ? input.cachedDur
+    : 0
+  const dur = typeof input.liveDur === 'number' && Number.isFinite(input.liveDur) && input.liveDur > 0
+    ? input.liveDur
+    : cachedDur
+
+  let cur = cachedCur
+  if (typeof input.livePos === 'number' && Number.isFinite(input.livePos) && input.livePos >= 0) {
+    if (input.livePos > 0 || cachedCur <= 0) {
+      cur = input.livePos
+    } else if (dur > 0 && cachedCur >= dur - 2) {
+      // Allow natural restart to 0 at track end (e.g. singleLoop).
+      cur = 0
+    } else {
+      // Defensive fallback if native player transiently reports 0 while cached progress is non-zero.
+      cur = cachedCur
+    }
+  }
+  return {
+    cur: dur > 0 ? Math.min(dur, cur) : cur,
+    dur,
+  }
+}
+
 export function nextPlayMode(current: string): 'listLoop' | 'singleLoop' | 'random' {
   switch (current) {
     case 'listLoop':

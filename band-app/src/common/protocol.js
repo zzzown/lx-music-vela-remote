@@ -63,6 +63,50 @@ export function parseIncoming(raw) {
   return null
 }
 
+export function isSameTrack(prev, msg) {
+  if (!prev || !msg) return false
+  const prevTitle = prev.title || ''
+  const nextTitle = msg.title || '未播放'
+  if (!prevTitle || prevTitle === '未连接' || prevTitle === '未播放') return false
+  const prevSinger = prev.singer || ''
+  const nextSinger = msg.singer || ''
+  const prevListId = prev.listId || ''
+  const nextListId = msg.listId || ''
+  const prevIdx = typeof prev.idx === 'number' ? prev.idx : -1
+  const nextIdx = typeof msg.idx === 'number' ? msg.idx : -1
+  return prevTitle === nextTitle && prevSinger === nextSinger && prevListId === nextListId && prevIdx === nextIdx
+}
+
+export function resolveIncomingProgress(prev, msg, nowMs) {
+  const sameTrack = isSameTrack(prev, msg)
+  const prevCur = prev && typeof prev.cur === 'number' && isFinite(prev.cur) && prev.cur >= 0 ? prev.cur : 0
+  const prevDur = prev && typeof prev.dur === 'number' && isFinite(prev.dur) && prev.dur >= 0 ? prev.dur : 0
+
+  const hasDur = msg && typeof msg.dur === 'number' && isFinite(msg.dur) && msg.dur >= 0
+  const nextDur = hasDur ? msg.dur : (sameTrack ? prevDur : 0)
+
+  const hasCur = msg && typeof msg.cur === 'number' && isFinite(msg.cur) && msg.cur >= 0
+  if (!hasCur) {
+    return {
+      cur: sameTrack ? prevCur : 0,
+      dur: nextDur,
+    }
+  }
+
+  let nextCur = msg.cur
+  const now = typeof nowMs === 'number' ? nowMs : Date.now()
+  const nearEnd = nextDur > 0 && prevCur >= nextDur - 3
+  const recentSeekToZero = Boolean(prev && prev.lastSeekAt && (now - prev.lastSeekAt < 2500) && prevCur <= 5)
+  if (sameTrack && nextCur === 0 && prevCur > 2 && !nearEnd && !recentSeekToZero) {
+    nextCur = prevCur
+  }
+
+  return {
+    cur: nextDur > 0 ? Math.min(nextDur, nextCur) : nextCur,
+    dur: nextDur,
+  }
+}
+
 export function buildHello() {
   return { v: PROTOCOL_VERSION, t: 'hello', app: 'band11' }
 }

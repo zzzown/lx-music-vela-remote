@@ -6,6 +6,7 @@ import {
   QUEUE_LIST_ID,
   DEFAULT_PAGE_SIZE,
   parseIncoming,
+  resolveIncomingProgress,
   buildHello,
   buildCmd,
   buildGetState,
@@ -40,6 +41,8 @@ export function createBridge() {
     idx: -1,
     total: 0,
     lastSyncAt: 0,
+    lastStateTs: 0,
+    lastSeekAt: 0,
     lastErr: '',
     vibOn: true,
     lists: [],
@@ -155,11 +158,18 @@ export function createBridge() {
     state.lastErr = ''
 
     if (msg.t === 'state') {
+      if (typeof msg.ts === 'number' && state.lastStateTs > 0 && msg.ts < state.lastStateTs && (state.lastStateTs - msg.ts) < 60000) {
+        return
+      }
+      if (typeof msg.ts === 'number') {
+        state.lastStateTs = msg.ts
+      }
+      const nextProgress = resolveIncomingProgress(state, msg)
       state.playing = Boolean(msg.playing)
       state.title = msg.title || '未播放'
       state.singer = msg.singer || ''
-      state.cur = typeof msg.cur === 'number' ? msg.cur : 0
-      state.dur = typeof msg.dur === 'number' ? msg.dur : 0
+      state.cur = nextProgress.cur
+      state.dur = nextProgress.dur
       state.mode = msg.mode || 'listLoop'
       state.vol = typeof msg.vol === 'number' ? msg.vol : state.vol
       state.listId = msg.listId || ''
@@ -292,6 +302,7 @@ export function createBridge() {
     if (act === 'seek_delta' && typeof val === 'number') {
       const next = state.cur + val
       state.cur = Math.max(0, state.dur > 0 ? Math.min(state.dur, next) : next)
+      state.lastSeekAt = now
       emit()
     }
     sendJson(buildCmd(nextReqId(), act, val), showTip)

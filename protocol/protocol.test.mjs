@@ -9,6 +9,7 @@ import {
   truncateText,
   nextPlayMode,
   resolvePage,
+  resolveBandProgress,
   parseIncomingMessage,
   buildStateMessage,
   buildListsMessage,
@@ -20,6 +21,7 @@ import {
   formatTime,
   formatModeLabel,
   parseIncoming,
+  resolveIncomingProgress,
   buildHello,
   buildCmd,
   buildGetTracks,
@@ -142,4 +144,72 @@ test('band and phone protocol parsers handle strings, objects, invalid JSON, and
   assert.equal(formatModeLabel('singleLoop'), '单曲')
   assert.equal(formatModeLabel('random'), '随机')
   assert.equal(formatModeLabel('listLoop'), '循环')
+})
+
+test('resolveBandProgress prefers live TrackPlayer position when screen-off cache is stale or zero', () => {
+  // Screen-off track change: cachedCur stuck at 0 while ExoPlayer is at 92.4s
+  assert.deepEqual(
+    resolveBandProgress({ livePos: 92.4, liveDur: 245, cachedCur: 0, cachedDur: 245 }),
+    { cur: 92.4, dur: 245 }
+  )
+  // Mid-song screen-off: cachedCur frozen at 30s while ExoPlayer advanced to 118s
+  assert.deepEqual(
+    resolveBandProgress({ livePos: 118, liveDur: 245, cachedCur: 30, cachedDur: 245 }),
+    { cur: 118, dur: 245 }
+  )
+  // Explicit seek to 0 or fresh track start (cachedCur already 0)
+  assert.deepEqual(
+    resolveBandProgress({ livePos: 0, liveDur: 245, cachedCur: 0, cachedDur: 245 }),
+    { cur: 0, dur: 245 }
+  )
+  // Transient livePos=0 mid-track falls back to cachedCur
+  assert.deepEqual(
+    resolveBandProgress({ livePos: 0, liveDur: 245, cachedCur: 65, cachedDur: 245 }),
+    { cur: 65, dur: 245 }
+  )
+  // Single-loop natural restart near track end allows 0
+  assert.deepEqual(
+    resolveBandProgress({ livePos: 0, liveDur: 245, cachedCur: 244, cachedDur: 245 }),
+    { cur: 0, dur: 245 }
+  )
+})
+
+test('resolveIncomingProgress guards against stale cur=0 on same track while allowing track switches and restarts', () => {
+  const basePrev = {
+    title: '七里香',
+    singer: '周杰伦',
+    listId: 'default',
+    idx: 4,
+    cur: 85,
+    dur: 299,
+    lastSeekAt: 0,
+  }
+  const sameTrackMsg = {
+    title: '七里香',
+    singer: '周杰伦',
+    listId: 'default',
+    idx: 4,
+    dur: 299,
+  }
+  // Pause/resume receiving stale cur=0 keeps local progress
+  assert.deepEqual(resolveIncomingProgress(basePrev, { ...sameTrackMsg, cur: 0 }, 10000), { cur: 85, dur: 299 })
+  // Valid live cur from updated mobile app synchronizes accurately
+  assert.deepEqual(resolveIncomingProgress(basePrev, { ...sameTrackMsg, cur: 87 }, 10000), { cur: 87, dur: 299 })
+  // Missing cur/dur fields preserve previous progress on same track
+  assert.deepEqual(resolveIncomingProgress(basePrev, { ...sameTrackMsg, dur: undefined }, 10000), { cur: 85, dur: 299 })
+  // Switching to another track resets cur to 0
+  assert.deepEqual(
+    resolveIncomingProgress(basePrev, { title: '晴天', singer: '周杰伦', listId: 'default', idx: 5, cur: 0, dur: 269 }, 10000),
+    { cur: 0, dur: 269 }
+  )
+  // Near track end (single-loop restart) allows cur=0
+  assert.deepEqual(
+    resolveIncomingProgress({ ...basePrev, cur: 297 }, { ...sameTrackMsg, cur: 0 }, 10000),
+    { cur: 0, dur: 299 }
+  )
+  // Explicit seek_delta back to 0 allows cur=0
+  assert.deepEqual(
+    resolveIncomingProgress({ ...basePrev, cur: 4, lastSeekAt: 9500 }, { ...sameTrackMsg, cur: 0 }, 10000),
+    { cur: 0, dur: 299 }
+  )
 })

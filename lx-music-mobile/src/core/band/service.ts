@@ -2,7 +2,7 @@ import { LIST_IDS } from '@/config/constant'
 import { updateSetting } from '@/core/common'
 import { getListMusics } from '@/core/list'
 import { pause, play, playList, playNext, playPrev, togglePlay } from '@/core/player/player'
-import { getDuration, getPosition } from '@/plugins/player'
+import { getDuration, getPosition, isEmpty, isInitialized } from '@/plugins/player'
 import listState from '@/store/list/state'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
@@ -17,6 +17,7 @@ import {
   encodeBounded,
   nextPlayMode,
   parseIncomingMessage,
+  resolveBandProgress,
   type BandCmdAction,
   type BandIncomingMessage,
   type BandPlayMode,
@@ -29,6 +30,7 @@ let initialized = false
 let enabled = false
 let lastVolume = 50
 let lastProgressPushAt = 0
+let statePushSeq = 0
 const nativeSubs: Array<{ remove: () => void }> = []
 let appEventsBound = false
 
@@ -72,18 +74,44 @@ async function sendPayload(payload: object) {
   return res.ok
 }
 
+async function readCurrentProgress(): Promise<{ cur: number, dur: number }> {
+  const cachedCur = playerState.progress.nowPlayTime || 0
+  const cachedDur = playerState.progress.maxPlayTime || 0
+  const trackId = playerState.musicInfo.id
+  if (!trackId || !isInitialized() || isEmpty() || global.lx.gettingUrlId) {
+    return { cur: cachedCur, dur: cachedDur }
+  }
+  try {
+    const [livePos, liveDur] = await Promise.all([getPosition(), getDuration()])
+    // Guard against track switch while awaiting native TrackPlayer calls.
+    if (playerState.musicInfo.id !== trackId || isEmpty() || global.lx.gettingUrlId) {
+      return {
+        cur: playerState.progress.nowPlayTime || 0,
+        dur: playerState.progress.maxPlayTime || 0,
+      }
+    }
+    return resolveBandProgress({ livePos, liveDur, cachedCur, cachedDur })
+  } catch {
+    return { cur: cachedCur, dur: cachedDur }
+  }
+}
+
 export async function pushBandState(force = false) {
   if (!enabled) return false
   const snap = getBandSnapshot()
   if (!force && snap.status.state !== 'CONNECTED') return false
+  const seq = ++statePushSeq
+  const progress = await readCurrentProgress()
+  // Drop stale async snapshot if a newer state push was scheduled meanwhile.
+  if (seq !== statePushSeq) return false
   const meta = getCurrentTrackMeta()
   const listInfo = resolveCurrentListInfo()
   const payload = buildStateMessage({
     playing: playerState.isPlay,
     title: meta.title || '未播放',
     singer: meta.singer || 'LX Music Band',
-    cur: playerState.progress.nowPlayTime || 0,
-    dur: playerState.progress.maxPlayTime || 0,
+    cur: progress.cur,
+    dur: progress.dur,
     mode: (settingState.setting['player.togglePlayMethod'] || 'listLoop') as BandPlayMode,
     vol: lastVolume,
     listId: listInfo.listId,
